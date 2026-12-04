@@ -12,6 +12,12 @@ import {
   ServerOptions,
 } from 'vscode-languageclient/node'
 import { Uri } from 'vscode'
+import {
+  AnalysisStatus,
+  STATUS_NOTIFICATION,
+  statusText,
+  statusTooltip,
+} from './status'
 
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
@@ -19,12 +25,15 @@ import { promisify } from 'node:util'
 const INSTALL_HINT = "Install it with 'pip install crosshair-tool'"
 
 function getCommandLineArguments(): string[] {
-  const contractKind = vscode.workspace
-    .getConfiguration('crosshair-vscode')
-    .get('contract_kind')
+  const config = vscode.workspace.getConfiguration('crosshair-vscode')
+  const contractKind = config.get('contract_kind')
   const args = []
   if (contractKind !== 'default (PEP316, deal, or icontract)') {
     args.push(`--analysis_kind=${contractKind}`)
+  }
+  const maxIterations = config.get<number>('max_uninteresting_iterations', 0)
+  if (maxIterations > 0) {
+    args.push(`--max_uninteresting_iterations=${maxIterations}`)
   }
   return args
 }
@@ -318,6 +327,15 @@ export async function restartServer(showDependencyWarning: boolean = false) {
 
   if (localState!.lsClient === undefined) {
     localState!.lsClient = newLSClient
+    newLSClient.onNotification(
+      STATUS_NOTIFICATION,
+      (status: AnalysisStatus) => {
+        if (localState?.lsClient === newLSClient) {
+          localState.analysisStatus = status
+          updateStatusBarItem()
+        }
+      }
+    )
     await localState!.setServerStatus('on')
   } else {
     // A concurrent start beat us; shut ourself down:
@@ -333,6 +351,7 @@ class LocalState {
   outputChannel: vscode.OutputChannel
   lsClient?: LanguageClient
   serverStatus: string
+  analysisStatus?: AnalysisStatus
   wantsToRun: boolean
 
   constructor(
@@ -349,6 +368,7 @@ class LocalState {
 
   async setServerStatus(status: string) {
     this.serverStatus = status
+    this.analysisStatus = undefined
     await vscode.commands.executeCommand(
       'setContext',
       'crosshair-vscode.server-status',
@@ -426,7 +446,10 @@ export async function activate(context: vscode.ExtensionContext) {
     vscode.workspace.onDidChangeConfiguration(
       async (e: vscode.ConfigurationChangeEvent) => {
         if (
-          e.affectsConfiguration('crosshair-vscode.contract_kind') &&
+          (e.affectsConfiguration('crosshair-vscode.contract_kind') ||
+            e.affectsConfiguration(
+              'crosshair-vscode.max_uninteresting_iterations'
+            )) &&
           localState &&
           localState.wantsToRun
         ) {
@@ -445,8 +468,15 @@ export async function activate(context: vscode.ExtensionContext) {
 
 function updateStatusBarItem() {
   if (localState?.statusBarItem !== undefined) {
-    const statusBarItem = localState?.statusBarItem
-    statusBarItem.text = `CH ${localState?.serverStatus}`
+    const statusBarItem = localState.statusBarItem
+    const analysisStatus = localState.analysisStatus
+    if (analysisStatus === undefined) {
+      statusBarItem.text = `CH ${localState.serverStatus}`
+      statusBarItem.tooltip = undefined
+    } else {
+      statusBarItem.text = statusText(analysisStatus)
+      statusBarItem.tooltip = statusTooltip(analysisStatus)
+    }
     statusBarItem.show()
   }
 }

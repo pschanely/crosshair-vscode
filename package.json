@@ -52,6 +52,12 @@
 						"hypothesis"
 					],
 					"markdownDescription": "Specifies the kind of property to check. See the [CrossHair docs](https://crosshair.readthedocs.io/en/latest/kinds_of_contracts.html) for details."
+				},
+				"crosshair-vscode.max_uninteresting_iterations": {
+					"type": "integer",
+					"default": 0,
+					"minimum": 0,
+					"markdownDescription": "Limits how much effort CrossHair spends on each file. Each file is analyzed repeatedly with a doubling `max_uninteresting_iterations`, starting at 5, and stops once it reaches this value (until the file changes). Use `0` for no limit: a file's analysis then stops once it stops finding anything new. Requires a CrossHair release newer than 0.0.116."
 				}
 			}
 		},
