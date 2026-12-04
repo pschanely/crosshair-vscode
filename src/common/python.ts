@@ -1,125 +1,33 @@
-// Pulled with only minor modifications from
-// https://github.com/microsoft/vscode-pylint/blob/ca065e686b0d8978104d91d95d54bca2d3c1a299/src/common/python.ts
-// Common code is copyright (c) Microsoft Corporation and MIT licensed.
+import { Disposable, Event, EventEmitter, Uri } from 'vscode'
+import { PythonExtension } from '@vscode/python-extension'
 
-import {
-  workspace,
-  Disposable,
-  Event,
-  EventEmitter,
-  extensions,
-  Uri,
-} from 'vscode'
-
-interface IExtensionApi {
-  ready: Promise<void>
-  debug: {
-    getRemoteLauncherCommand(
-      host: string,
-      port: number,
-      waitUntilDebuggerAttaches: boolean
-    ): Promise<string[]>
-    getDebuggerPackagePath(): Promise<string | undefined>
-  }
-  settings: {
-    readonly onDidChangeExecutionDetails: Event<Uri | undefined>
-    getExecutionDetails(resource?: Uri | undefined): {
-      execCommand: string[] | undefined
-    }
-  }
-}
-
-interface IInterpreterDetails {
-  path?: string[]
-  resource?: Uri
-}
-
-const onDidChangePythonInterpreterEvent =
-  new EventEmitter<IInterpreterDetails>()
-export const onDidChangePythonInterpreter: Event<IInterpreterDetails> =
+const onDidChangePythonInterpreterEvent = new EventEmitter<void>()
+export const onDidChangePythonInterpreter: Event<void> =
   onDidChangePythonInterpreterEvent.event
-
-const interpreterMap: Map<string, string[] | undefined> = new Map()
-
-function updateInterpreterFromExtension(
-  api: IExtensionApi,
-  resource?: Uri | undefined
-) {
-  interpreterMap.clear()
-  const execCommand = api.settings.getExecutionDetails(resource).execCommand
-  const workspaceFolder = resource
-    ? workspace.getWorkspaceFolder(resource)
-    : undefined
-  const key = workspaceFolder?.uri.toString() ?? ''
-
-  const currentInterpreter = interpreterMap.get(key)?.join(' ') ?? ''
-  const newInterpreter = execCommand?.join(' ') ?? ''
-  if (currentInterpreter !== newInterpreter) {
-    interpreterMap.set(key, execCommand)
-    onDidChangePythonInterpreterEvent.fire({
-      path: execCommand,
-      resource,
-    })
-  }
-}
-
-async function getPythonExtensionAPI(): Promise<IExtensionApi | undefined> {
-  const extension = extensions.getExtension('ms-python.python')
-  if (extension) {
-    if (!extension.isActive) {
-      await extension.activate()
-    }
-  }
-
-  return extension?.exports as IExtensionApi
-}
 
 export async function initializePython(
   disposables: Disposable[]
 ): Promise<void> {
-  interpreterMap.set('', undefined)
-  ;(workspace.workspaceFolders ?? []).forEach((w) =>
-    interpreterMap.set(w.uri.toString(), undefined)
+  const api = await PythonExtension.api()
+  disposables.push(
+    api.environments.onDidChangeActiveEnvironmentPath(() =>
+      onDidChangePythonInterpreterEvent.fire()
+    )
   )
-
-  const extension = extensions.getExtension('ms-python.python')
-  if (extension) {
-    if (!extension.isActive) {
-      await extension.activate()
-    }
-
-    const api = await getPythonExtensionAPI()
-
-    if (api) {
-      disposables.push(
-        api.settings.onDidChangeExecutionDetails((resource) => {
-          updateInterpreterFromExtension(api, resource)
-        })
-      )
-
-      updateInterpreterFromExtension(api)
-    }
-  }
 }
 
-export async function getInterpreterDetails(
+/**
+ * Get the path of the Python executable selected for the given resource.
+ *
+ * @param resource file or workspace folder; the whole workspace if omitted
+ * @returns the executable path, or undefined if none is selected
+ */
+export async function getPythonExecutable(
   resource?: Uri
-): Promise<IInterpreterDetails> {
-  const workspaceFolder = resource
-    ? workspace.getWorkspaceFolder(resource)
-    : undefined
-
-  const key = workspaceFolder?.uri.toString() ?? ''
-  const interpreterPath = interpreterMap.get(key)
-  if (interpreterPath) {
-    return { path: interpreterPath, resource }
-  }
-
-  const api = await getPythonExtensionAPI()
-  if (api) {
-    const execCommand = api.settings.getExecutionDetails(resource).execCommand
-    interpreterMap.set(key, execCommand)
-    return { path: execCommand, resource }
-  }
-  return { path: undefined, resource }
+): Promise<string | undefined> {
+  const environments = (await PythonExtension.api()).environments
+  const environment = await environments.resolveEnvironment(
+    environments.getActiveEnvironmentPath(resource)
+  )
+  return environment?.executable.uri?.fsPath
 }
