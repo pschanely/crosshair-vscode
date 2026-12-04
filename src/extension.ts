@@ -1,7 +1,7 @@
 import * as vscode from 'vscode'
 import * as pathModule from 'path'
 import {
-  getInterpreterDetails,
+  getPythonExecutable,
   initializePython,
   onDidChangePythonInterpreter,
 } from './common/python'
@@ -16,6 +16,8 @@ import { Uri } from 'vscode'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 
+const INSTALL_HINT = "Install it with 'pip install crosshair-tool'"
+
 function getCommandLineArguments(): string[] {
   const contractKind = vscode.workspace
     .getConfiguration('crosshair-vscode')
@@ -27,104 +29,50 @@ function getCommandLineArguments(): string[] {
   return args
 }
 
-async function inferPythonPath(
-  document?: vscode.TextDocument
-): Promise<string> {
-  const interpreter = await getInterpreterDetails()
-  if (interpreter.path !== undefined) {
-    return interpreter.path[0]
-  }
-  return 'python'
+async function inferPythonPath(resource?: Uri): Promise<string> {
+  return (await getPythonExecutable(resource)) ?? 'python'
 }
 
 /**
- * Execute the command in a terminal.
- *
- * The terminals related to this extension are all expected to have the same name.
- * If a terminal exists with this name, it will first be closed and a new terminal
- * will be created.
+ * Run CrossHair in a terminal, replacing any earlier terminal with the same name.
  *
  * @param name of the terminal
- * @param command to be executed
+ * @param pythonPath of the interpreter that runs CrossHair
+ * @param file whose workspace folder (or directory) becomes the working directory
+ * @param args to pass to the crosshair command
  */
-function executeInRestartedTerminal(name: string, command: string): void {
-  // Close the terminal, if it has been already open
+function runInRestartedTerminal(
+  name: string,
+  pythonPath: string,
+  file: Uri,
+  args: string[]
+): void {
   for (const terminal of vscode.window.terminals) {
     if (terminal.name === name) {
       terminal.dispose()
-      break
     }
   }
-
-  // Open a new one
-  const terminal = vscode.window.createTerminal(name)
-
-  // We can not wait for terminal to be ready so we wait at least a little bit.
-  // See: https://github.com/microsoft/vscode-python/issues/15197
-  const registration = vscode.window.onDidChangeActiveTerminal(
-    (activeTerminal) => {
-      if (activeTerminal === terminal) {
-        setTimeout(() => {
-          terminal.sendText(command)
-        }, 1000)
-        registration.dispose()
-      }
-    }
-  )
+  const cwd =
+    vscode.workspace.getWorkspaceFolder(file)?.uri.fsPath ??
+    pathModule.dirname(file.fsPath)
+  const terminal = vscode.window.createTerminal({
+    name,
+    cwd,
+    shellPath: pythonPath,
+    shellArgs: ['-m', 'crosshair', ...args],
+  })
+  terminal.show()
 }
 
 /**
- * Escape special characters in the path so that it can be passed into the terminal command.
- *
- * @param path to be escaped
- * @returns [escaped path, error if any]
+ * Find the file a command applies to: the one clicked in the explorer, or else
+ * the one in the active editor.
  */
-function escapePath(path: string): [string | null, string | null] {
-  // We do not escape double-quotes. This is so uncommon that we ignore it here.
-  if (path.includes('"')) {
-    return [
-      null,
-      'Path to the Python file unexpectedly contains double-quotes, ' +
-        `so crosshair-vscode can not handle it: ${path}`,
-    ]
+function inferFile(event: any): Uri | undefined {
+  if (event instanceof Uri) {
+    return event
   }
-
-  const escapedPath = path.includes(' ') ? `"${path}"` : path
-  return [escapedPath, null]
-}
-
-function inferPathOfActiveFile(): string | null {
-  if (!vscode.window.activeTextEditor) {
-    return null
-  }
-
-  if (!vscode.window.activeTextEditor.document) {
-    return null
-  }
-
-  if (!vscode.workspace) {
-    return null
-  }
-
-  const path = vscode.workspace.asRelativePath(
-    vscode.window.activeTextEditor.document.fileName
-  )
-  return path
-}
-
-function inferPath(event: any): string | null {
-  let path: string | null = null
-  if (!event) {
-    path = inferPathOfActiveFile()
-  } else {
-    if (event.fsPath) {
-      path = event.fsPath
-    } else {
-      path = inferPathOfActiveFile()
-    }
-  }
-
-  return path
+  return vscode.window.activeTextEditor?.document.uri
 }
 
 function inferLine(): number | null {
@@ -136,125 +84,48 @@ function inferLine(): number | null {
   return line
 }
 
-type CommandWithLineImpl = (
-  pythonPath: string,
-  escapedPath: string,
-  line: number
-) => void
-
-/**
- * Takes care of the plumbing so that you can easily add new VS Code commands which depend
- * on the path to the python interpreter, the path to the active file, and the line under the cursor.
- */
-function executeCommandWithLine(
-  event: any,
-  pythonPath: string,
-  saveActiveDocument: boolean,
-  commandWithLineImpl: CommandWithLineImpl
-) {
-  if (saveActiveDocument) {
-    if (vscode.window.activeTextEditor?.document?.isDirty) {
-      vscode.window.activeTextEditor.document.save()
-    }
+async function saveActiveDocument(): Promise<void> {
+  const document = vscode.window.activeTextEditor?.document
+  if (document?.isDirty) {
+    await document.save()
   }
+}
 
-  const path: string | null = inferPath(event)
-  if (!path) {
+async function executeWatchCommand(event: any) {
+  const file = inferFile(event)
+  if (file === undefined) {
     return
   }
+  await saveActiveDocument()
+  runInRestartedTerminal('crosshair watch', await inferPythonPath(file), file, [
+    'watch',
+    ...getCommandLineArguments(),
+    file.fsPath,
+  ])
+}
 
-  const [escapedPath, error] = escapePath(path)
-  if (error) {
-    vscode.window.showErrorMessage(error)
-    return
-  }
-
-  if (escapedPath === null) {
-    vscode.window.showErrorMessage('Unexpected escapedPath null and no error.')
-    return
-  }
-
-  const line: number | null = inferLine()
-  if (line === null) {
+async function executeCoverCommand(event: any) {
+  const file = inferFile(event)
+  const line = inferLine()
+  if (file === undefined || line === null) {
     vscode.window.showErrorMessage(
-      'Unexpected execution of a command with line when there is no active text editor.'
+      'Open a Python file and place the cursor in a function to generate tests.'
     )
     return
   }
-
-  commandWithLineImpl(pythonPath, escapedPath, line)
-}
-
-type CommandImpl = (pythonPath: string, escapedPath: string) => void
-
-/**
- * Takes care of the plumbing so that you can easily add new VS Code commands which depend
- * on the path to the python interpreter and the path to the active file.
- */
-function executeCommand(
-  event: any,
-  pythonPath: string,
-  saveActiveDocument: boolean,
-  commandImpl: CommandImpl
-) {
-  if (saveActiveDocument) {
-    if (vscode.window.activeTextEditor?.document?.isDirty) {
-      vscode.window.activeTextEditor.document.save()
-    }
-  }
-
-  const path: string | null = inferPath(event)
-  if (!path) {
-    return
-  }
-
-  const [escapedPath, error] = escapePath(path)
-  if (error) {
-    vscode.window.showErrorMessage(error)
-    return
-  }
-
-  if (escapedPath === null) {
-    vscode.window.showErrorMessage('Unexpected escapedPath null and no error.')
-    return
-  }
-
-  commandImpl(pythonPath, escapedPath)
-}
-
-function executeCommandAt(event: any, cmdName: string, pythonPath: string) {
-  executeCommandWithLine(
-    event,
-    pythonPath,
-    true,
-    (pythonPath, escapedPath, line) =>
-      executeInRestartedTerminal(
-        `crosshair ${cmdName} at`,
-        `${pythonPath} -m crosshair ${cmdName} ${escapedPath}:${line}`
-      )
-  )
-}
-
-function executeWatchCommand(event: any, pythonPath: string) {
-  executeCommand(event, pythonPath, true, (pythonPath, escapedPath) => {
-    const opts = getCommandLineArguments().join(' ')
-    const cmd = `${pythonPath} -m crosshair watch ${opts} ${escapedPath}`
-    return executeInRestartedTerminal('crosshair watch', cmd)
-  })
-}
-
-function executeCoverCommand(event: any, pythonPath: string) {
-  executeCommandAt(
-    event,
-    'cover --example_output_format=pytest --per_condition_timeout=5',
-    pythonPath
-  )
+  await saveActiveDocument()
+  runInRestartedTerminal('crosshair cover', await inferPythonPath(file), file, [
+    'cover',
+    '--example_output_format=pytest',
+    '--per_condition_timeout=5',
+    `${file.fsPath}:${line}`,
+  ])
 }
 
 function executePickCommand(event: any) {
-  const path: string | null = inferPath(event)
+  const file = inferFile(event)
   const line: number | null = inferLine()
-  const fileName = path ? pathModule.basename(path) : ''
+  const fileName = file ? pathModule.basename(file.fsPath) : ''
 
   const quickPick = vscode.window.createQuickPick()
   quickPick.canSelectMany = false
@@ -324,10 +195,10 @@ function executePickCommand(event: any) {
             //   executeCommandAt(event, 'diffbehavior', await inferPythonPath())
             //   break
             case 'generate tests':
-              executeCoverCommand(event, await inferPythonPath())
+              await executeCoverCommand(event)
               break
             case 'watch in terminal':
-              executeWatchCommand(event, await inferPythonPath())
+              await executeWatchCommand(event)
               break
             case 'show logs':
               localState!.outputChannel.show(true)
@@ -356,42 +227,29 @@ function executePickCommand(event: any) {
 }
 
 export async function createServer(
-  interpreter: string[],
+  pythonPath: string,
   outputChannel: vscode.OutputChannel
 ): Promise<LanguageClient | undefined> {
-  const command = interpreter[0]
   const serverName = 'CrossHair'
 
-  // Abort if we do not have the required Python dependencies installed:
+  // Abort if CrossHair (with its language server) is not installed:
   try {
-    const { stderr } = await promisify(execFile)(
-      command,
-      interpreter.slice(1).concat(['-c', 'import crosshair, pygls'])
-    )
-    if (stderr !== '') return undefined
+    await promisify(execFile)(pythonPath, ['-c', 'import crosshair.lsp_server'])
   } catch (e) {
     return undefined
   }
 
-  const workspaces = vscode.workspace.workspaceFolders ?? []
-  const projectRoot = workspaces[0].uri.fsPath
-
   const args = ['-m', 'crosshair', 'server'].concat(getCommandLineArguments())
-  outputChannel.appendLine(`Running: ${interpreter.concat(args).join(' ')}`)
+  outputChannel.appendLine(`Running: ${[pythonPath, ...args].join(' ')}`)
   const serverOptions: ServerOptions = {
-    command,
-    args: interpreter.slice(1).concat(args),
-    options: { cwd: projectRoot },
+    command: pythonPath,
+    args,
+    options: { cwd: vscode.workspace.workspaceFolders?.[0]?.uri.fsPath },
   }
 
   const clientOptions: LanguageClientOptions = {
     // Register the server for python documents
-    documentSelector: [
-      { scheme: 'file', language: 'python' },
-      { scheme: 'untitled', language: 'python' },
-      { scheme: 'vscode-notebook', language: 'python' },
-      { scheme: 'vscode-notebook-cell', language: 'python' },
-    ],
+    documentSelector: [{ scheme: 'file', language: 'python' }],
     outputChannel,
     traceOutputChannel: outputChannel,
     revealOutputChannelOn: RevealOutputChannelOn.Never,
@@ -434,17 +292,17 @@ export async function restartServer(showDependencyWarning: boolean = false) {
     await stopServer()
   }
   const channel = localState!.outputChannel
-  const interpreter = await getInterpreterDetails()
-  if (!interpreter.path) {
+  const pythonPath = await getPythonExecutable()
+  if (pythonPath === undefined) {
     return
   }
-  const newLSClient = await createServer(interpreter.path, channel)
+  const newLSClient = await createServer(pythonPath, channel)
   if (newLSClient === undefined) {
-    channel.appendLine(`Missing Python dependencies - CrossHair will not run.`)
-    channel.appendLine(`Install them with 'pip install crosshair pygls'`)
+    channel.appendLine(`CrossHair is not installed for ${pythonPath}.`)
+    channel.appendLine(INSTALL_HINT)
     if (showDependencyWarning) {
       vscode.window.showErrorMessage(
-        "CrossHair dependencies are missing. Install them with 'pip install crosshair pygls'"
+        `CrossHair is not installed in the selected Python environment. ${INSTALL_HINT}`
       )
     }
     return
@@ -541,14 +399,14 @@ export async function activate(context: vscode.ExtensionContext) {
 
   context.subscriptions.push(
     vscode.commands.registerCommand('crosshair-vscode.watch', async (event) =>
-      executeWatchCommand(event, await inferPythonPath())
+      executeWatchCommand(event)
     )
   )
 
   context.subscriptions.push(
     vscode.commands.registerCommand(
       'crosshair-vscode.gentests',
-      async (event) => executeCoverCommand(event, await inferPythonPath())
+      async (event) => executeCoverCommand(event)
     )
   )
 

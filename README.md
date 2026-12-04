@@ -8,20 +8,20 @@ allows you to statically test your Python code using [CrossHair][crosshair-tool]
 Crosshair-vscode has two dependencies:
 * The Python extension [ms-python.python][ms-python.python] for
   [VS Code][vscode], and
-* The Python packages [crosshair-tool][crosshair-tool] and [pygls][pygls].
+* The Python package [crosshair-tool][crosshair-tool].
 
 **ms-python.python**.
 Use the Visual Studio marketplace to install the extension ms-python.python by
 following [this link][ms-python.python].
 
 **crosshair-tool**. The easiest way to install the
-[crosshair-tool][crosshair-tool] and [pygls][pygls] packages is to open the terminal tab and run pip3:
+[crosshair-tool][crosshair-tool] package is to open the terminal tab and run pip3:
 
 ```
-pip3 install crosshair-tool pygls
+pip3 install crosshair-tool
 ```
 
-These packages must be installed in each Python environment that you wish to use. (the environment is displayed and can be changed in the status bar)
+This package must be installed in each Python environment that you wish to use. (the environment is displayed and can be changed in the status bar)
 
 **crosshair-vscode**.
 Use the Visual Studio marketplace to install the extension by
@@ -30,7 +30,6 @@ following [this link][crosshair-vscode].
 [vscode]: https://code.visualstudio.com/
 [ms-python.python]: https://marketplace.visualstudio.com/items?itemName=ms-python.python
 [crosshair-tool]: https://pypi.org/project/crosshair-tool/
-[pygls]: https://pypi.org/project/pygls/
 [venv]: https://docs.python.org/3/tutorial/venv.html
 [vscode-venv]: https://code.visualstudio.com/docs/python/environments
 [crosshair-vscode]: https://marketplace.visualstudio.com/items?itemName=CrossHair.crosshair
@@ -67,7 +66,7 @@ The extension defines the following commands:
 
 * `crosshair-vscode.start`. Start the background watcher process.
 
-* `crosshair-vscode.stop`. Start the background watcher process.
+* `crosshair-vscode.stop`. Stop the background watcher process.
 
 * `crosshair-vscode.watch`. Open a new terminal watching a file with crosshair.
 
@@ -80,13 +79,6 @@ The extension defines the following commands:
 ## Settings
 
 Search your VSCode settings for "crosshair" to see the options that you can configure. Here, you can do things like set project-specific contract types (icontract vs asserts) and change whether the background watcher automatically starts.
-
-## Known Issues
-
-It is hard to control terminals in VS Code (see
-[this issue](https://github.com/microsoft/vscode-python/issues/15197)).
-We wait for a short delay (~1 second) till we send commands to the terminal.
-This might cause racing conditions in some rare cases.
 
 ## Contributing
 
@@ -127,3 +119,12 @@ A non-pre-release release of 0.0.2; there are no changes.
 ### 0.2.1
 
 Removes the possibility for leaked CrossHair workers when closing the editor window without explicitly stopping the background runner.
+
+### 0.4.0
+
+* Requires VS Code 1.82 or newer.
+* Only `crosshair-tool` needs to be installed; it brings the language server's dependencies with it.
+* Fixed starting the background watcher when no folder is open.
+* Fixed the terminal commands for interpreter and file paths containing spaces or quotes, and removed the delay before they start.
+* The terminal commands use the Python environment selected for the file's workspace folder.
+* The background watcher no longer receives unsaved and notebook documents, which it cannot analyze.

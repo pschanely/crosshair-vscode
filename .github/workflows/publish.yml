@@ -1,0 +1,25 @@
+name: Publish
+
+on:
+  release:
+    types: [published]
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20.x
+          cache: npm
+      - run: npm ci
+      - run: npx @vscode/vsce@3 package --no-dependencies -o crosshair.vsix
+      - name: Publish to the Visual Studio Marketplace
+        run: npx @vscode/vsce@3 publish --packagePath crosshair.vsix
+        env:
+          VSCE_PAT: ${{ secrets.VSCE_PAT }}
+      - name: Publish to Open VSX
+        run: npx ovsx@0 publish crosshair.vsix
+        env:
+          OVSX_PAT: ${{ secrets.OVSX_PAT }}
