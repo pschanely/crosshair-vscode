@@ -49,6 +49,8 @@ Most importantly, you'll want to start the background watcher; by default, it do
 <img src="https://raw.githubusercontent.com/pschanely/crosshair-vscode/main/readme/example-error.png" width=550 alt="example crosshair error" />
 
 
+While the background watcher runs, the status bar item shows "CH analyzing" or "CH idle". CrossHair goes idle once it has stopped making progress on every open file, and resumes when a file (or something it imports) changes. Hover over the item to see each file's progress.
+
 NOTE: To reduce wasteful computation, the background watcher only checks contracts in files that are open. You may decide to leave some files open to ensure some contracts continue to be checked as you work.
 
 If you want to be even more targeted by just checking an individual file, use the "watch in terminal" command.
@@ -78,7 +80,7 @@ The extension defines the following commands:
 
 ## Settings
 
-Search your VSCode settings for "crosshair" to see the options that you can configure. Here, you can do things like set project-specific contract types (icontract vs asserts) and change whether the background watcher automatically starts.
+Search your VSCode settings for "crosshair" to see the options that you can configure. Here, you can do things like set project-specific contract types (icontract vs asserts), limit how much effort CrossHair spends on each file, and change whether the background watcher automatically starts.
 
 ## Contributing
 
@@ -128,3 +130,8 @@ Removes the possibility for leaked CrossHair workers when closing the editor win
 * Fixed the terminal commands for interpreter and file paths containing spaces or quotes, and removed the delay before they start.
 * The terminal commands use the Python environment selected for the file's workspace folder.
 * The background watcher no longer receives unsaved and notebook documents, which it cannot analyze.
+
+### Unreleased
+
+* The status bar shows whether the background watcher is analyzing or idle, and its tooltip shows each open file's progress. (requires a CrossHair release newer than 0.0.116)
+* Add the `crosshair-vscode.max_uninteresting_iterations` setting, to limit how much effort CrossHair spends on each file. (requires a CrossHair release newer than 0.0.116)
