@@ -68,7 +68,7 @@ function runInRestartedTerminal(
  * Find the file a command applies to: the one clicked in the explorer, or else
  * the one in the active editor.
  */
-function inferFile(event: any): Uri | undefined {
+function inferFile(event: unknown): Uri | undefined {
   if (event instanceof Uri) {
     return event
   }
@@ -91,7 +91,7 @@ async function saveActiveDocument(): Promise<void> {
   }
 }
 
-async function executeWatchCommand(event: any) {
+async function executeWatchCommand(event: unknown) {
   const file = inferFile(event)
   if (file === undefined) {
     return
@@ -104,7 +104,7 @@ async function executeWatchCommand(event: any) {
   ])
 }
 
-async function executeCoverCommand(event: any) {
+async function executeCoverCommand(event: unknown) {
   const file = inferFile(event)
   const line = inferLine()
   if (file === undefined || line === null) {
@@ -122,7 +122,7 @@ async function executeCoverCommand(event: any) {
   ])
 }
 
-function executePickCommand(event: any) {
+function executePickCommand(event: unknown) {
   const file = inferFile(event)
   const line: number | null = inferLine()
   const fileName = file ? pathModule.basename(file.fsPath) : ''
@@ -171,7 +171,7 @@ function executePickCommand(event: any) {
   })
   quickPick.items = items
 
-  quickPick.onDidAccept(async (e) => {
+  quickPick.onDidAccept(async () => {
     quickPick.hide()
     switch (quickPick.selectedItems.length) {
       case 0:
@@ -235,7 +235,7 @@ export async function createServer(
   // Abort if CrossHair (with its language server) is not installed:
   try {
     await promisify(execFile)(pythonPath, ['-c', 'import crosshair.lsp_server'])
-  } catch (e) {
+  } catch {
     return undefined
   }
 
@@ -311,7 +311,7 @@ export async function restartServer(showDependencyWarning: boolean = false) {
   await localState!.setServerStatus('starting')
   try {
     await newLSClient.start()
-  } catch (e) {
+  } catch {
     await localState!.setServerStatus('off')
     return
   }
@@ -364,7 +364,7 @@ export async function activate(context: vscode.ExtensionContext) {
   const channel = vscode.window.createOutputChannel('CrossHair')
 
   context.subscriptions.push(
-    vscode.commands.registerCommand('crosshair-vscode.start', async (event) => {
+    vscode.commands.registerCommand('crosshair-vscode.start', async () => {
       if (localState && localState.lsClient === undefined) {
         localState.wantsToRun = true
         await requestServerStart()
@@ -373,7 +373,7 @@ export async function activate(context: vscode.ExtensionContext) {
   )
 
   context.subscriptions.push(
-    vscode.commands.registerCommand('crosshair-vscode.stop', async (event) => {
+    vscode.commands.registerCommand('crosshair-vscode.stop', async () => {
       if (localState && localState.lsClient !== undefined) {
         localState.wantsToRun = false
         await requestServerStop()
