@@ -5,13 +5,13 @@ otherwise.)
 
 ## Install Development Dependencies
 
-We assume you have [Node.js 14.x](https://nodejs.org/en/download/) installed. 
+We assume you have [Node.js 20.x](https://nodejs.org/en/download/) installed.
 The package manager `npm` is expected to be part of the Node.js, so you do not have to install it
-separately. 
+separately.
 
 To install the development dependencies of the project, call:
 ```
-npm install
+npm ci
 ```
 
 ## Compile
@@ -22,23 +22,27 @@ npm run compile
 
 ## Lint
 
-To check the code:
+To check formatting and lint the code:
 ```
-npm run lint
+npm run check
 ```
 
 To automatically fix some of the issues:
 ```
-npx eslint src --ext ts --fix
+npm run fix
 ```
 
-## Run Tests
+## Try It Out
 
-You need to compile first.
+There are no automated tests. To try your changes, open the repository in VS Code and
+press F5 (the "Run Extension" launch configuration). This opens a second VS Code window
+with the extension loaded; its logs appear in that window's "CrossHair" output panel.
 
-Then run:
+## Package
+
+To build the `.vsix` file that is published:
 ```
-node ./out/test/runTest.js
+npx @vscode/vsce package
 ```
 
 ## Commit Messages
