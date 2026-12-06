@@ -55,9 +55,9 @@
 				},
 				"crosshair-vscode.max_uninteresting_iterations": {
 					"type": "integer",
-					"default": 0,
+					"default": 125,
 					"minimum": 0,
-					"markdownDescription": "Limits how much effort CrossHair spends on each file. Each file is analyzed repeatedly with a doubling `max_uninteresting_iterations`, starting at 5, and stops once it reaches this value (until the file changes). Use `0` for no limit: a file's analysis then stops once it stops finding anything new. Requires a CrossHair release newer than 0.0.116."
+					"markdownDescription": "The most `max_uninteresting_iterations` CrossHair uses to check each condition, as with `crosshair check`. Each file is analyzed three times, with N^(1/3), N^(2/3), and then N iterations (5, 25, then 125 by default), and then waits until the file changes. Use `0` to keep analyzing forever. Values other than 125 require a CrossHair release newer than 0.0.116."
 				}
 			}
 		},
