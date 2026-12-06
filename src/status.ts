@@ -6,8 +6,8 @@ export const STATUS_NOTIFICATION = 'crosshair/status'
 export interface FileStatus {
   uri: string
   running: boolean
-  settleReason: 'no_open_conditions' | 'budget_cap' | 'quiet' | null
-  budget: number
+  settleReason: 'no_open_conditions' | 'budget_cap' | null
+  budget: number | null
   analyses: number
   paths: number
   openConditions: number | null
@@ -25,7 +25,6 @@ export interface AnalysisStatus {
 const SETTLE_REASON_LABELS = {
   no_open_conditions: 'done: every condition confirmed or refuted',
   budget_cap: 'done: reached the effort limit',
-  quiet: 'done: stopped finding anything new',
 }
 
 function fileState(file: FileStatus): string {

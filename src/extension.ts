@@ -31,8 +31,9 @@ function getCommandLineArguments(): string[] {
   if (contractKind !== 'default (PEP316, deal, or icontract)') {
     args.push(`--analysis_kind=${contractKind}`)
   }
-  const maxIterations = config.get<number>('max_uninteresting_iterations', 0)
-  if (maxIterations > 0) {
+  const maxIterations = config.get<number>('max_uninteresting_iterations', 125)
+  // The default is left implicit so that older CrossHair versions can still start.
+  if (maxIterations !== 125) {
     args.push(`--max_uninteresting_iterations=${maxIterations}`)
   }
   return args
