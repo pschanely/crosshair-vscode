@@ -57,7 +57,7 @@
 					"type": "integer",
 					"default": 125,
 					"minimum": 0,
-					"markdownDescription": "The most `max_uninteresting_iterations` CrossHair uses to check each condition, as with `crosshair check`. Each file is analyzed three times, with N^(1/3), N^(2/3), and then N iterations (5, 25, then 125 by default), and then waits until the file changes. Use `0` to keep analyzing forever. Values other than 125 require a CrossHair release newer than 0.0.116."
+					"markdownDescription": "The most `max_uninteresting_iterations` CrossHair uses to check each condition, as with `crosshair check`. Each file is analyzed three times, with N^(1/3), N^(2/3), and then N iterations (5, 25, then 125 by default), and then waits until the file changes. Use `0` to keep analyzing forever. Values other than 125 require CrossHair 0.0.117 or later."
 				}
 			}
 		},

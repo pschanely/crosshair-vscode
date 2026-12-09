@@ -133,5 +133,5 @@ Removes the possibility for leaked CrossHair workers when closing the editor win
 
 ### Unreleased
 
-* The status bar shows whether the background watcher is analyzing or idle, and its tooltip shows each open file's progress. (requires a CrossHair release newer than 0.0.116)
-* Add the `crosshair-vscode.max_uninteresting_iterations` setting, to set the most effort CrossHair spends checking each condition. (values other than the default, 125, require a CrossHair release newer than 0.0.116)
+* The status bar shows whether the background watcher is analyzing or idle, and its tooltip shows each open file's progress. (requires CrossHair 0.0.117 or later)
+* Add the `crosshair-vscode.max_uninteresting_iterations` setting, to set the most effort CrossHair spends checking each condition. (values other than the default, 125, require CrossHair 0.0.117 or later)
