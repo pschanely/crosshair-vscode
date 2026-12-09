@@ -45,6 +45,18 @@ To build the `.vsix` file that is published:
 npx @vscode/vsce package
 ```
 
+## Release
+
+1. Set `version` in `package.json` and write its notes under "Release Notes" in the README.
+2. Publish a GitHub release whose tag is the version, e.g.
+   `gh release create v0.4.0 --target main --title 0.4.0 --generate-notes`.
+
+Publishing the release runs `.github/workflows/publish.yml`. It publishes to the
+Visual Studio Marketplace through the publisher's Trusted Publishing policy (no
+token needed), and to Open VSX when the `OVSX_PAT` secret is set. The Marketplace
+rejects a version it already has, so re-run a failed job instead of making a new
+release.
+
 ## Commit Messages
 
 We follow 
