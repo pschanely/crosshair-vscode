@@ -124,14 +124,12 @@ Removes the possibility for leaked CrossHair workers when closing the editor win
 
 ### 0.4.0
 
+* The status bar shows whether the background watcher is analyzing or idle, and its tooltip shows each open file's progress. (requires CrossHair 0.0.117 or later)
+* Add the `crosshair-vscode.max_uninteresting_iterations` setting, to set the most effort CrossHair spends checking each condition. (values other than the default, 125, require CrossHair 0.0.117 or later)
 * Requires VS Code 1.82 or newer.
 * Only `crosshair-tool` needs to be installed; it brings the language server's dependencies with it.
 * Fixed starting the background watcher when no folder is open.
 * Fixed the terminal commands for interpreter and file paths containing spaces or quotes, and removed the delay before they start.
 * The terminal commands use the Python environment selected for the file's workspace folder.
 * The background watcher no longer receives unsaved and notebook documents, which it cannot analyze.
-
-### Unreleased
-
-* The status bar shows whether the background watcher is analyzing or idle, and its tooltip shows each open file's progress. (requires CrossHair 0.0.117 or later)
-* Add the `crosshair-vscode.max_uninteresting_iterations` setting, to set the most effort CrossHair spends checking each condition. (values other than the default, 125, require CrossHair 0.0.117 or later)
+* Includes the 0.2.1 fix above, which was not published to the Marketplace.
